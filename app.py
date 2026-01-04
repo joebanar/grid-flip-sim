@@ -1,40 +1,36 @@
-try:
-    import pygame
-except ImportError as e:
-    raise ImportError("pygame is not installed. Install it with: pip install pygame") from e
-
+import pygame
 from simulation import GridSimulation
-from constants import CELL_SIZE, COLOR_1, COLOR_2, FPS
+from constants import *
+from config import SimulationConfig
 
 class App:
-    def __init__(self):
-        # ---- Configuration (temporary hardcoded UI) ----
-        self.grid_width = 80
-        self.grid_height = 60
-        self.flip_chance = 0.3
-        self.flip_cooldown = 1.0
-        self.generation_length = 0.5
-
+    def __init__(self, config: SimulationConfig):
+        self.config = config
         self.running = True
+        self.generations = 0
         self.last_generation_time = 0.0
 
-        pygame.init()
-
         self.screen = pygame.display.set_mode((
-            self.grid_width * CELL_SIZE,
-            self.grid_height * CELL_SIZE
+            config.size_x * CELL_SIZE,
+            config.size_y * CELL_SIZE
         ))
         pygame.display.set_caption("Grid Flip Simulation")
 
         self.clock = pygame.time.Clock()
 
         self.sim = GridSimulation(
-            self.grid_width,
-            self.grid_height,
-            self.flip_chance,
-            self.flip_cooldown
+            config.size_x,
+            config.size_y,
+            config.flip_chance,
+            config.flip_cooldown
         )
-        self.sim.seed_center()
+
+        self.seed_start()
+
+    def seed_start(self):
+        if self.config.beginning_position == "center":
+            self.sim.seed_center()
+        # edge/random can be added next
 
     def run(self):
         while self.running:
@@ -49,7 +45,6 @@ class App:
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 self.running = False
-
             elif event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_ESCAPE:
                     self.running = False
@@ -57,16 +52,25 @@ class App:
     def update(self):
         now = pygame.time.get_ticks() / 1000.0
 
-        if now - self.last_generation_time >= self.generation_length:
+        if now - self.last_generation_time >= self.config.generation_length:
             self.sim.step()
             self.last_generation_time = now
+            self.generations += 1
+
+            if (
+                self.config.max_generations is not None
+                and self.generations >= self.config.max_generations
+            ):
+                self.running = False
 
     def draw(self):
-        self.screen.fill((30, 30, 30))
-
         for y, row in enumerate(self.sim.grid):
             for x, cell in enumerate(row):
-                color = COLOR_1 if cell.state == 0 else COLOR_2
+                color = (
+                    self.config.color_1
+                    if cell.state == 0
+                    else self.config.color_2
+                )
                 pygame.draw.rect(
                     self.screen,
                     color,

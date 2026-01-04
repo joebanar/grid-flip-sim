@@ -1,6 +1,8 @@
 CELL_SIZE = 10
-
-COLOR_1 = (0, 0, 0)       # Black
-COLOR_2 = (220, 50, 50)  # Red
-
 FPS = 60
+
+WHITE = (255, 255, 255)
+BLACK = (0, 0, 0)
+GRAY = (160, 160, 160)
+DARK_GRAY = (40, 40, 40)
+RED = (220, 50, 50)
