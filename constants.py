@@ -1,0 +1,4 @@
+CELL_SIZE = 10
+
+DEFAULT_COLOR_1 = "black"
+DEFAULT_COLOR_2 = "red"
