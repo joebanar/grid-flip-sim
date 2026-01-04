@@ -10,10 +10,13 @@ ROW_SPACING = 40
 
 
 class TextInput:
-    def __init__(self, rect, text):
+    def __init__(self, rect, text, is_float=False, allow_empty=False):
         self.rect = pygame.Rect(rect)
         self.text = text
         self.active = False
+        self.is_float = is_float
+        self.allow_empty = allow_empty
+        self.valid = True
 
     def handle_event(self, event):
         if event.type == pygame.MOUSEBUTTONDOWN:
@@ -25,13 +28,29 @@ class TextInput:
             elif event.unicode.isprintable():
                 self.text += event.unicode
 
+            self.validate()
+
+    def validate(self):
+        """Validate input: numeric (int or float), optionally empty."""
+        if self.allow_empty and self.text.strip() == "":
+            self.valid = True
+            return
+
+        try:
+            if self.is_float:
+                float(self.text)
+            else:
+                int(self.text)
+            self.valid = True
+        except ValueError:
+            self.valid = False
+
     def draw(self, screen, font):
-        pygame.draw.rect(
-            screen,
-            WHITE if self.active else GRAY,
-            self.rect,
-            2
-        )
+        # Outline red if invalid
+        outline_color = WHITE if self.active else (WHITE if self.valid else (220, 50, 50))
+        pygame.draw.rect(screen, outline_color, self.rect, 2)
+
+        # Render text
         surf = font.render(self.text, True, WHITE)
         screen.blit(surf, (self.rect.x + 6, self.rect.y + 6))
 
@@ -64,24 +83,12 @@ class ConfigScreen:
 
         # ---- Text Inputs ----
         self.inputs = {
-            "size_x": TextInput(
-                (INPUT_X, ROW_START_Y + 0 * ROW_SPACING, 120, 30), "80"
-            ),
-            "size_y": TextInput(
-                (INPUT_X, ROW_START_Y + 1 * ROW_SPACING, 120, 30), "60"
-            ),
-            "flip_chance": TextInput(
-                (INPUT_X, ROW_START_Y + 2 * ROW_SPACING, 120, 30), "30"
-            ),
-            "flip_cooldown": TextInput(
-                (INPUT_X, ROW_START_Y + 3 * ROW_SPACING, 120, 30), "1.0"
-            ),
-            "generation_length": TextInput(
-                (INPUT_X, ROW_START_Y + 4 * ROW_SPACING, 120, 30), "0.5"
-            ),
-            "max_generations": TextInput(
-                (INPUT_X, ROW_START_Y + 5 * ROW_SPACING, 120, 30), ""
-            ),
+            "size_x": TextInput((INPUT_X, ROW_START_Y + 0 * ROW_SPACING, 120, 30), "80"),
+            "size_y": TextInput((INPUT_X, ROW_START_Y + 1 * ROW_SPACING, 120, 30), "60"),
+            "flip_chance": TextInput((INPUT_X, ROW_START_Y + 2 * ROW_SPACING, 120, 30), "30", is_float=True),
+            "flip_cooldown": TextInput((INPUT_X, ROW_START_Y + 3 * ROW_SPACING, 120, 30), "1.0", is_float=True),
+            "generation_length": TextInput((INPUT_X, ROW_START_Y + 4 * ROW_SPACING, 120, 30), "0.5", is_float=True),
+            "max_generations": TextInput((INPUT_X, ROW_START_Y + 5 * ROW_SPACING, 120, 30), "", is_float=False, allow_empty=True),
         }
 
         # ---- Other options ----
@@ -100,11 +107,18 @@ class ConfigScreen:
                 if event.type == pygame.QUIT:
                     return None
 
+                # Handle input events
                 for inp in self.inputs.values():
                     inp.handle_event(event)
 
+                # Handle Start button
                 if self.start_button.clicked(event):
-                    return self.build_config()
+                    if all(inp.valid for inp in self.inputs.values()):
+                        # All inputs valid, build config and return
+                        return self.build_config()
+                    else:
+                        # Invalid input detected
+                        print("Invalid input detected! Please fix highlighted fields.")
 
             self.draw()
             clock.tick(FPS)
