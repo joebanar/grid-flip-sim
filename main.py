@@ -1,11 +1,8 @@
-import tkinter as tk
 from app import App
 
 def main():
-    root = tk.Tk()
-    root.title("Grid Flip Simulation")
-    App(root)
-    root.mainloop()
+    app = App()
+    app.run()
 
 if __name__ == "__main__":
     main()

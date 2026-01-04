@@ -1,86 +1,81 @@
-import tkinter as tk
-import threading
-import time
+try:
+    import pygame
+except ImportError as e:
+    raise ImportError("pygame is not installed. Install it with: pip install pygame") from e
 
 from simulation import GridSimulation
-from constants import CELL_SIZE, DEFAULT_COLOR_1, DEFAULT_COLOR_2
-
+from constants import CELL_SIZE, COLOR_1, COLOR_2, FPS
 
 class App:
-    def __init__(self, root):
-        self.root = root
-        self.running = False
-
-        self.build_controls()
-        self.canvas = tk.Canvas(root)
-        self.canvas.pack()
-
-    def build_controls(self):
-        frame = tk.Frame(self.root)
-        frame.pack()
-
-        self.x_entry = self.make_entry(frame, "Size X", "50")
-        self.y_entry = self.make_entry(frame, "Size Y", "50")
-        self.chance_entry = self.make_entry(frame, "Chance to Flip (%)", "30")
-        self.cooldown_entry = self.make_entry(frame, "Flip Cooldown (s)", "1")
-        self.gen_len_entry = self.make_entry(frame, "Generation Length (s)", "0.5")
-
-        tk.Button(frame, text="Start", command=self.start).grid(row=5, column=0)
-        tk.Button(frame, text="Stop", command=self.stop).grid(row=5, column=1)
-
-    def make_entry(self, parent, label, default):
-        row = parent.grid_size()[1]
-        tk.Label(parent, text=label).grid(row=row, column=0)
-        entry = tk.Entry(parent)
-        entry.insert(0, default)
-        entry.grid(row=row, column=1)
-        return entry
-
-    def start(self):
-        if self.running:
-            return
-
-        width = int(self.x_entry.get())
-        height = int(self.y_entry.get())
-        chance = float(self.chance_entry.get()) / 100.0
-        cooldown = float(self.cooldown_entry.get())
-        gen_len = float(self.gen_len_entry.get())
-
-        self.sim = GridSimulation(width, height, chance, cooldown)
-        self.sim.seed_center()
-
-        self.canvas.config(
-            width=width * CELL_SIZE,
-            height=height * CELL_SIZE
-        )
+    def __init__(self):
+        # ---- Configuration (temporary hardcoded UI) ----
+        self.grid_width = 80
+        self.grid_height = 60
+        self.flip_chance = 0.3
+        self.flip_cooldown = 1.0
+        self.generation_length = 0.5
 
         self.running = True
-        threading.Thread(
-            target=self.loop,
-            args=(gen_len,),
-            daemon=True
-        ).start()
+        self.last_generation_time = 0.0
 
-    def stop(self):
-        self.running = False
+        pygame.init()
 
-    def loop(self, gen_len):
+        self.screen = pygame.display.set_mode((
+            self.grid_width * CELL_SIZE,
+            self.grid_height * CELL_SIZE
+        ))
+        pygame.display.set_caption("Grid Flip Simulation")
+
+        self.clock = pygame.time.Clock()
+
+        self.sim = GridSimulation(
+            self.grid_width,
+            self.grid_height,
+            self.flip_chance,
+            self.flip_cooldown
+        )
+        self.sim.seed_center()
+
+    def run(self):
         while self.running:
-            self.sim.step()
+            self.handle_events()
+            self.update()
             self.draw()
-            time.sleep(gen_len)
+            self.clock.tick(FPS)
+
+        pygame.quit()
+
+    def handle_events(self):
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                self.running = False
+
+            elif event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_ESCAPE:
+                    self.running = False
+
+    def update(self):
+        now = pygame.time.get_ticks() / 1000.0
+
+        if now - self.last_generation_time >= self.generation_length:
+            self.sim.step()
+            self.last_generation_time = now
 
     def draw(self):
-        self.canvas.delete("all")
+        self.screen.fill((30, 30, 30))
 
         for y, row in enumerate(self.sim.grid):
             for x, cell in enumerate(row):
-                color = DEFAULT_COLOR_1 if cell.state == 0 else DEFAULT_COLOR_2
-                self.canvas.create_rectangle(
-                    x * CELL_SIZE,
-                    y * CELL_SIZE,
-                    (x + 1) * CELL_SIZE,
-                    (y + 1) * CELL_SIZE,
-                    fill=color,
-                    outline=""
+                color = COLOR_1 if cell.state == 0 else COLOR_2
+                pygame.draw.rect(
+                    self.screen,
+                    color,
+                    (
+                        x * CELL_SIZE,
+                        y * CELL_SIZE,
+                        CELL_SIZE,
+                        CELL_SIZE
+                    )
                 )
+
+        pygame.display.flip()
